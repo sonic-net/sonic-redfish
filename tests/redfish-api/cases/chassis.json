@@ -52,7 +52,7 @@
     "endpoint": "{{STATE.CHASSIS_URI}}",
     "expected_status": 200,
     "expected_response": {
-      "ChassisType": "StandAlone"
+      "ChassisType": "RackMount"
     },
     "prerequisite_calls": [
       {
