@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git patch tar unzip xz-utils zstd
+          apt-get install -y --no-install-recommends binutils ca-certificates curl file git patch python3 tar unzip xz-utils zstd
           . /etc/os-release
           test "$ID" = debian
           test "$VERSION_CODENAME" = trixie
