@@ -1,0 +1,251 @@
+"""Native Bazel build for patched SONiC bmcweb."""
+
+load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@sonic_build_infra//oci:runtime_packages.bzl", "runtime_packages")
+load("@sonic_build_infra//tar:sonic_deploy_tar.bzl", "sonic_deploy_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+_COMPATIBLE = [
+    "@platforms//cpu:x86_64",
+    "@platforms//os:linux",
+    "@sonic_build_infra//platforms:trixie",
+]
+
+_BMCWEB_DEFINES = [
+    "BOOST_ALL_NO_LIB",
+    "BOOST_ALLOW_DEPRECATED_HEADERS",
+    "BOOST_ASIO_DISABLE_THREADS",
+    "BOOST_ASIO_NO_DEPRECATED",
+    "BOOST_ASIO_SEPARATE_COMPILATION",
+    "BOOST_BEAST_SEPARATE_COMPILATION",
+    "BOOST_ERROR_CODE_HEADER_ONLY",
+    "BOOST_EXCEPTION_DISABLE",
+    "BOOST_NO_EXCEPTIONS",
+    "BOOST_SPIRIT_X3_NO_RTTI",
+    "BOOST_SYSTEM_NO_DEPRECATED",
+    "BOOST_URL_NO_SOURCE_LOCATION",
+    "HAVE_ZSTD",
+    "JSON_NOEXCEPTION",
+    "JSON_NO_IO",
+    "JSON_USE_IMPLICIT_CONVERSIONS=0",
+    "LIBSYSTEMD_VERSION=257",
+    "OPENSSL_NO_FILENAMES",
+    "SDBUSPLUS_DISABLE_BOOST_COROUTINES",
+]
+
+_BMCWEB_COPTS = [
+    "-std=c++23",
+    "-fno-rtti",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-fPIE",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-parameter",
+]
+
+cc_library(
+    name = "bmcweblib",
+    srcs = [
+        "http/mutual_tls.cpp",
+        "http/routing/sserule.cpp",
+        "http/routing/websocketrule.cpp",
+        "http/zstd_decompressor.cpp",
+        "redfish-core/src/dbus_log_watcher.cpp",
+        "redfish-core/src/error_message_utils.cpp",
+        "redfish-core/src/error_messages.cpp",
+        "redfish-core/src/event_log.cpp",
+        "redfish-core/src/filesystem_log_watcher.cpp",
+        "redfish-core/src/filter_expr_executor.cpp",
+        "redfish-core/src/filter_expr_printer.cpp",
+        "redfish-core/src/heartbeat_messages.cpp",
+        "redfish-core/src/host_state_monitor.cpp",
+        "redfish-core/src/leak_detector_monitor.cpp",
+        "redfish-core/src/redfish.cpp",
+        "redfish-core/src/registries.cpp",
+        "redfish-core/src/resource_messages.cpp",
+        "redfish-core/src/subscription.cpp",
+        "redfish-core/src/task_messages.cpp",
+        "redfish-core/src/update_messages.cpp",
+        "redfish-core/src/utils/dbus_utils.cpp",
+        "redfish-core/src/utils/json_utils.cpp",
+        "redfish-core/src/utils/time_utils.cpp",
+        "src/boost_asio.cpp",
+        "src/boost_asio_ssl.cpp",
+        "src/boost_beast.cpp",
+        "src/dbus_singleton.cpp",
+        "src/dbus_utility.cpp",
+        "src/json_html_serializer.cpp",
+        "src/ossl_random.cpp",
+        "src/ssl_key_handler.cpp",
+        "src/webserver_cli.cpp",
+        "src/webserver_run.cpp",
+    ],
+    hdrs = glob([
+        "bmcweb_config.h",
+        "include/**/*.hpp",
+        "include/**/*.h",
+        "http/**/*.hpp",
+        "http/**/*.h",
+        "redfish-core/include/**/*.hpp",
+        "redfish-core/include/**/*.h",
+        "redfish-core/lib/**/*.hpp",
+        "redfish-core/lib/**/*.h",
+        "src/**/*.hpp",
+        "src/**/*.h",
+        "features/**/*.hpp",
+    ], allow_empty = True),
+    includes = [
+        ".",
+        "features/google",
+        "features/ibm",
+        "features/kvm",
+        "features/openbmc_rest",
+        "features/serial",
+        "features/virtual_media",
+        "features/webui_login",
+        "http",
+        "include",
+        "redfish-core/include",
+        "redfish-core/lib",
+        "src",
+    ],
+    copts = _BMCWEB_COPTS,
+    defines = _BMCWEB_DEFINES,
+    deps = [
+        "@boost.algorithm//:boost.algorithm",
+        "@boost.asio//:boost.asio",
+        "@boost.beast//:boost.beast",
+        "@boost.circular_buffer//:boost.circular_buffer",
+        "@boost.container//:boost.container",
+        "@boost.process//:boost.process",
+        "@boost.spirit//:boost.spirit",
+        "@boost.type_index//:boost.type_index",
+        "@boost.url//:boost.url",
+        "@boost.uuid//:boost.uuid",
+        "@cli11//:cli11",
+        "@framework_cli_target_debian//libnghttp2-dev:libnghttp2_cc",
+        "@framework_cli_target_debian//libssl-dev:libcrypto_cc",
+        "@framework_cli_target_debian//libssl-dev:libssl_cc",
+        "@framework_cli_target_debian//libzstd-dev:libzstd_cc",
+        "@sdbusplus//:sdbusplus",
+        "@tinyxml2//:tinyxml2",
+        "@trixie//libcap-dev:libcap_cc",
+        "@trixie//libpam0g-dev:libpam_cc",
+        "@trixie//libsystemd-dev:libsystemd_cc",
+        "@trixie//nlohmann-json3-dev:nlohmann-json3_headers",
+        "@trixie//zlib1g-dev:libz_cc",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+cc_binary(
+    name = "bmcweb",
+    srcs = ["src/webserver_main.cpp"],
+    copts = _BMCWEB_COPTS,
+    linkopts = ["-pie", "-Wl,--gc-sections"],
+    deps = [":bmcweblib"],
+    target_compatible_with = _COMPATIBLE,
+)
+
+expand_template(
+    name = "bmcweb.service",
+    template = "config/bmcweb.service.in",
+    out = "generated/bmcweb.service",
+    substitutions = {
+        "@MESON_INSTALL_PREFIX@": "/usr",
+    },
+    target_compatible_with = _COMPATIBLE,
+)
+
+expand_template(
+    name = "bmcweb.socket",
+    template = "config/bmcweb.socket.in",
+    out = "generated/bmcweb.socket",
+    substitutions = {
+        "@BMCWEB_HTTPS_PORT@": "443",
+    },
+    target_compatible_with = _COMPATIBLE,
+)
+
+# Static web assets & Redfish schemas installed under /usr/share/www
+genrule(
+    name = "www_payload_tar",
+    srcs = glob([
+        "static/images/**",
+        "static/styles/**",
+        "redfish-core/schema/dmtf/installed/**",
+        "redfish-core/schema/dmtf/json-schema-installed/**",
+        "redfish-core/schema/dmtf/json-schema/**",
+        "redfish-core/schema/oem/sonic/json-schema/*.json",
+    ], allow_empty = True),
+    outs = ["www_payload.tar"],
+    cmd = """
+set -euo pipefail
+STAGE=$$(mktemp -d)
+trap "rm -rf $$STAGE" EXIT
+mkdir -p "$$STAGE/usr/share/www/images" \
+         "$$STAGE/usr/share/www/styles" \
+         "$$STAGE/usr/share/www/redfish/v1/schema" \
+         "$$STAGE/usr/share/www/redfish/v1/JsonSchemas"
+ROOT=$$(dirname $$(dirname $$(dirname $(location static/images/DMTF_Redfish_logo_2017.svg))))
+cp -rL "$$ROOT/static/images/." "$$STAGE/usr/share/www/images/"
+cp -rL "$$ROOT/static/styles/." "$$STAGE/usr/share/www/styles/"
+cp -rL "$$ROOT/redfish-core/schema/dmtf/installed/." "$$STAGE/usr/share/www/redfish/v1/schema/"
+cp -rL "$$ROOT/redfish-core/schema/dmtf/json-schema-installed/." "$$STAGE/usr/share/www/redfish/v1/JsonSchemas/"
+cp -L "$$ROOT/redfish-core/schema/oem/sonic/json-schema/SonicManager.json" "$$STAGE/usr/share/www/redfish/v1/JsonSchemas/"
+cp -L "$$ROOT/redfish-core/schema/oem/sonic/json-schema/SonicManager.v1_0_0.json" "$$STAGE/usr/share/www/redfish/v1/JsonSchemas/"
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf $@ -C "$$STAGE" .
+""",
+    target_compatible_with = _COMPATIBLE,
+)
+
+sonic_deploy_tar(
+    name = "bmcweb_bin_runtime",
+    srcs = [
+        "config/pam-webserver",
+        ":bmcweb.service",
+        ":bmcweb.socket",
+    ],
+    binaries = {
+        "./usr/bin/bmcweb type=file uid=0 gid=0 mode=0755 time=0": ":bmcweb",
+    },
+    mtree = [
+        ". type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/pam.d type=dir uid=0 gid=0 mode=0755 time=0",
+        "./etc/pam.d/webserver type=file uid=0 gid=0 mode=0644 time=0 content=$(location config/pam-webserver)",
+        "./usr type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/bin type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/lib type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/lib/systemd type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/lib/systemd/system type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/lib/systemd/system/bmcweb.service type=file uid=0 gid=0 mode=0644 time=0 content=$(location :bmcweb.service)",
+        "./usr/lib/systemd/system/bmcweb.socket type=file uid=0 gid=0 mode=0644 time=0 content=$(location :bmcweb.socket)",
+    ],
+    force_debug_build = True,
+    target_compatible_with = _COMPATIBLE,
+)
+
+runtime_packages(
+    name = "runtime_packages.json",
+    module_name = "sonic-redfish",
+    apt_packages = {
+        "@framework_cli_target_debian//libnghttp2-14:data": "@framework_cli_target_debian//libnghttp2-14:control",
+        "@framework_cli_target_debian//libssl3t64:data": "@framework_cli_target_debian//libssl3t64:control",
+        "@framework_cli_target_debian//libzstd1:data": "@framework_cli_target_debian//libzstd1:control",
+        "@trixie//libcap2:data": "@trixie//libcap2:control",
+        "@trixie//libpam0g:data": "@trixie//libpam0g:control",
+        "@trixie//libsystemd0:data": "@trixie//libsystemd0:control",
+        "@trixie//zlib1g:data": "@trixie//zlib1g:control",
+    },
+    packages = {
+        "bmcweb": ":bmcweb_bin_runtime",
+    },
+    control = "debian/control",
+    changelog = "debian/changelog",
+    target_compatible_with = _COMPATIBLE,
+)

@@ -1,3 +1,7 @@
+# Bazel resolution state is generated and retained by CI, not committed.
+/MODULE.bazel.lock
+/bazel-*
+
 # Build output directory
 target/
 

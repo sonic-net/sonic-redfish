@@ -1,0 +1,93 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@sonic_build_infra//tar:sonic_deploy_tar.bzl", "sonic_deploy_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+_COMPATIBLE = [
+    "@platforms//cpu:x86_64",
+    "@platforms//os:linux",
+    "@sonic_build_infra//platforms:trixie",
+]
+
+write_file(
+    name = "inotify_h",
+    out = "libinotifytools/src/inotifytools/inotify.h",
+    content = [
+        "#ifndef _INOTIFYTOOLS_INOTIFY_H",
+        "#define _INOTIFYTOOLS_INOTIFY_H 1",
+        "#define SYS_INOTIFY_H_EXISTS_AND_WORKS 1",
+        "#include <sys/inotify.h>",
+        "#endif",
+    ],
+)
+
+write_file(
+    name = "fanotify_h",
+    out = "libinotifytools/src/inotifytools/fanotify.h",
+    content = [
+        "#ifndef _INOTIFYTOOLS_FANOTIFY_H",
+        "#define _INOTIFYTOOLS_FANOTIFY_H 1",
+        "#define SYS_FANOTIFY_H_EXISTS_AND_WORKS 1",
+        "#include \"fanotify-dfid-name.h\"",
+        "#include <sys/fanotify.h>",
+        "#endif",
+    ],
+)
+
+cc_library(
+    name = "libinotifytools",
+    srcs = [
+        "libinotifytools/src/inotifytools.cpp",
+        "libinotifytools/src/redblack.cpp",
+        "libinotifytools/src/stats.cpp",
+    ],
+    hdrs = [
+        "config.h",
+        "libinotifytools/config.h",
+        "libinotifytools/src/inotifytools_p.h",
+        "libinotifytools/src/redblack.h",
+        "libinotifytools/src/stats.h",
+        "libinotifytools/src/inotifytools/fanotify-dfid-name.h",
+        "libinotifytools/src/inotifytools/inotify-nosys.h",
+        "libinotifytools/src/inotifytools/inotifytools.h",
+        ":fanotify_h",
+        ":inotify_h",
+    ],
+    includes = [
+        ".",
+        "libinotifytools/src",
+        "libinotifytools/src/inotifytools",
+    ],
+    copts = ["-std=c++17", "-fPIE"],
+    target_compatible_with = _COMPATIBLE,
+)
+
+cc_binary(
+    name = "inotifywait",
+    srcs = [
+        "config.h",
+        "src/common.cpp",
+        "src/common.h",
+        "src/inotifywait.cpp",
+    ],
+    copts = ["-std=c++17", "-fPIE"],
+    linkopts = ["-pie"],
+    deps = [":libinotifytools"],
+    target_compatible_with = _COMPATIBLE,
+)
+
+sonic_deploy_tar(
+    name = "inotifywait_runtime",
+    binaries = {
+        "./usr/bin/inotifywait type=file uid=0 gid=0 mode=0755 time=0": ":inotifywait",
+    },
+    mtree = [
+        ". type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr type=dir uid=0 gid=0 mode=0755 time=0",
+        "./usr/bin type=dir uid=0 gid=0 mode=0755 time=0",
+    ],
+    force_debug_build = True,
+    target_compatible_with = _COMPATIBLE,
+)

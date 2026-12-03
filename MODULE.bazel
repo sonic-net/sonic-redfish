@@ -1,0 +1,113 @@
+module(
+    name = "sonic-redfish",
+    version = "1.0.0",
+    bazel_compatibility = [">=8.5.1", "<=8.5.1"],
+)
+
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "boost.algorithm", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.asio", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.beast", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.circular_buffer", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.container", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.process", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.spirit", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.type_index", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.url", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.uuid", version = "1.90.0.bcr.1")
+bazel_dep(name = "cli11", version = "2.5.0")
+bazel_dep(name = "googletest", version = "1.17.0.bcr.1")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.22")
+bazel_dep(name = "rules_distroless", version = "0.9.4.sonic.26")
+bazel_dep(
+    name = "sonic-build-infra",
+    version = "0.0.45-77ef625a4ddafc8cdc15f3cc6aee31eabac8a5de",
+    repo_name = "sonic_build_infra",
+)
+bazel_dep(name = "tinyxml2", version = "11.0.0.bcr.1")
+
+# Reuse the published compiler/sysroot and binutils registrations. Do not
+# create a component-local toolchain or duplicate the shared APT package lock.
+gcc = use_extension("@sonic_build_infra//toolchains/gcc:extensions.bzl", "gcc")
+use_repo(gcc, "gcc_toolchains")
+register_toolchains("@gcc_toolchains//:all")
+
+apt = use_extension("@rules_distroless//apt:extensions.bzl", "apt")
+apt.import_lock(lock = "@sonic_build_infra//apt:apt.lock.json")
+use_repo(apt, "dhcp_relay_runtime_debian", "framework_cli_target_debian", "trixie")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# Pinned stdexec revision matching Makefile STDEXEC_REVISION and bridge wrap.
+http_archive(
+    name = "stdexec",
+    urls = ["https://github.com/NVIDIA/stdexec/archive/fee4d651494014610a277540f209cae56011e47f.tar.gz"],
+    sha256 = "019ae53e2cbbca91e7396c3d02d3d14c0864f8d58dd7943146d7e38dc9edd443",
+    strip_prefix = "stdexec-fee4d651494014610a277540f209cae56011e47f",
+    build_file = "//third_party:stdexec.BUILD.bazel",
+)
+
+# Pinned sdbusplus revision matching patches/0003 and bridge wrap.
+http_archive(
+    name = "sdbusplus",
+    urls = ["https://github.com/openbmc/sdbusplus/archive/54d3b98e3c0d3dfbdd68a23cffe4de039548f337.tar.gz"],
+    sha256 = "1fd853a124550da748d607d8eea08f64d5061e166988c5e4f0a61437ef29bdd3",
+    strip_prefix = "sdbusplus-54d3b98e3c0d3dfbdd68a23cffe4de039548f337",
+    build_file = "//third_party:sdbusplus.BUILD.bazel",
+)
+
+bmcweb_prepared = use_repo_rule("//bmcweb_bazel:bmcweb_repo.bzl", "bmcweb_prepared")
+
+bmcweb_prepared(
+    name = "bmcweb_src",
+    url = "https://github.com/openbmc/bmcweb/archive/6926d43047446a1f08d4b157d48a30221ae8f87e.tar.gz",
+    sha256 = "e25438d4fcf0fda2e88d623a37b8a1626e633874666a5615cb2ed5eaeaaef9de",
+    strip_prefix = "bmcweb-6926d43047446a1f08d4b157d48a30221ae8f87e",
+    overlays = {
+        "redfish-core/lib/sonic/sonic_oem_constants.hpp": "//oem-extension:sonic/sonic_oem_constants.hpp",
+        "redfish-core/lib/sonic/sonic_oem_redfish.hpp": "//oem-extension:sonic/sonic_oem_redfish.hpp",
+        "redfish-core/lib/sonic/sonic_oem_utils.hpp": "//oem-extension:sonic/sonic_oem_utils.hpp",
+        "redfish-core/lib/sonic/sonic_rack_manager.hpp": "//oem-extension:sonic/sonic_rack_manager.hpp",
+        "redfish-core/lib/sonic/sonic_submit_alert.hpp": "//oem-extension:sonic/sonic_submit_alert.hpp",
+        "redfish-core/lib/sonic/sonic_submit_telemetry.hpp": "//oem-extension:sonic/sonic_submit_telemetry.hpp",
+        "redfish-core/schema/oem/sonic/json-schema/SonicManager.json": "//oem-extension:schema/json-schema/SonicManager.json",
+        "redfish-core/schema/oem/sonic/json-schema/SonicManager.v1_0_0.json": "//oem-extension:schema/json-schema/SonicManager.v1_0_0.json",
+        "redfish-core/schema/oem/sonic/meson.build": "//oem-extension:schema/meson.build",
+        "redfish-core/include/host_state_monitor.hpp": "//rmc-events:include/host_state_monitor.hpp",
+        "redfish-core/include/leak_detector_monitor.hpp": "//rmc-events:include/leak_detector_monitor.hpp",
+        "redfish-core/lib/leak_detection.hpp": "//rmc-events:lib/leak_detection.hpp",
+        "redfish-core/src/host_state_monitor.cpp": "//rmc-events:src/host_state_monitor.cpp",
+        "redfish-core/src/leak_detector_monitor.cpp": "//rmc-events:src/leak_detector_monitor.cpp",
+    },
+    patches = [
+        "//patches:0001-Integrating-bmcweb-with-SONiC-s-build-system.patch",
+        "//patches:0002-add-bmc-MAC-address-based-product-to-Redfish-service-root.patch",
+        "//patches:0003-pin-sdbusplus-to-known-good-revision.patch",
+        "//patches:0004-Integrate-SONiC-OEM-extension.patch",
+        "//patches:0005-Integrate-rmc-events-leak-detection-into-bmcweb.patch",
+        "//patches:0006-Add-libcap-dependency-for-static-libsystemd.patch",
+        "//patches:0007-Advertise-canonical-Chassis-LeakDetectors-collection.patch",
+        "//patches:0008-Switch-Host-power-events-and-supported-ResetTypes.patch",
+        "//patches:0009-Report-unknown-Switch-Host-power-state-until-bmcctld-publishes.patch",
+        "//patches:0010-Remove-mTLS-session-when-its-connection-is-destroyed.patch",
+        "//bmcweb_bazel:boost190-formatter.patch",
+        "//bmcweb_bazel:boost190-http2-settings.patch",
+        "//bmcweb_bazel:boost190-content-transfer-encoding-1.patch",
+        "//bmcweb_bazel:boost190-content-transfer-encoding-2.patch",
+    ],
+    config_h = "//bmcweb_bazel:bmcweb_config.h",
+    build_file = "//bmcweb_bazel:bmcweb.BUILD.bazel",
+)
+
+# Native source build of inotifywait (used by stage-credentials.sh cert watcher)
+http_archive(
+    name = "inotify_tools",
+    urls = ["https://github.com/inotify-tools/inotify-tools/archive/refs/tags/4.23.9.0.tar.gz"],
+    sha256 = "1dfa33f80b6797ce2f6c01f454fd486d30be4dca1b0c5c2ea9ba3c30a5c39855",
+    strip_prefix = "inotify-tools-4.23.9.0",
+    patch_cmds = [
+        "printf '#pragma once\n#define HAVE_SYS_INOTIFY_H 1\n#define HAVE_SYS_FANOTIFY_H 1\n#define HAVE_MCHECK_H 1\n#define PACKAGE_VERSION \"4.23.9.0\"\n' > config.h && cp config.h libinotifytools/config.h",
+    ],
+    build_file = "//third_party:inotify_tools.BUILD.bazel",
+)

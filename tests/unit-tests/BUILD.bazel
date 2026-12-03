@@ -1,0 +1,59 @@
+"""Native Bazel C++ unit tests for sonic-dbus-bridge."""
+
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+_COMPATIBLE = [
+    "@platforms//cpu:x86_64",
+    "@platforms//os:linux",
+    "@sonic_build_infra//platforms:trixie",
+]
+
+_COPTS = ["-std=c++23", "-Wall", "-Wextra"]
+
+cc_test(
+    name = "field_mapping_test",
+    srcs = ["field_mapping_test.cpp"],
+    copts = _COPTS,
+    deps = [
+        "//sonic-dbus-bridge:bridge_headers",
+        "@googletest//:gtest",
+        "@googletest//:gtest_main",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+cc_test(
+    name = "host_state_mapping_test",
+    srcs = ["host_state_mapping_test.cpp"],
+    copts = _COPTS,
+    deps = [
+        "//sonic-dbus-bridge:bridge_headers",
+        "@googletest//:gtest",
+        "@googletest//:gtest_main",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+cc_test(
+    name = "inventory_model_test",
+    srcs = ["inventory_model_test.cpp"],
+    copts = _COPTS,
+    deps = [
+        "//sonic-dbus-bridge:inventory_model",
+        "@googletest//:gtest",
+        "@googletest//:gtest_main",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)
+
+cc_test(
+    name = "leak_sensor_sync_test",
+    srcs = ["leak_sensor_sync_test.cpp"],
+    copts = _COPTS,
+    deps = [
+        "//sonic-dbus-bridge:bridge_headers",
+        "@googletest//:gtest",
+        "@googletest//:gtest_main",
+    ],
+    target_compatible_with = _COMPATIBLE,
+)

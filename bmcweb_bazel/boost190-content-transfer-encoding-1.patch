@@ -1,0 +1,11 @@
+--- a/redfish-core/include/utils/log_services_utils.hpp
++++ b/redfish-core/include/utils/log_services_utils.hpp
+@@ -110,7 +110,7 @@
+             return;
+         }
+         asyncResp->res.addHeader(
+-            boost::beast::http::field::content_transfer_encoding, "Base64");
++            "Content-Transfer-Encoding", "Base64");
+         return;
+     }
+     if (!asyncResp->res.openFd(fd))
