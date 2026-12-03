@@ -13,6 +13,7 @@
 #include "inventory_model.hpp"
 #include "leak_sensor_sync.hpp"
 #include "logger.hpp"
+#include "switch_host_serial.hpp"
 
 #include <boost/asio/post.hpp>
 
@@ -194,6 +195,12 @@ void UpdateEngine::onRedisFieldChange(const std::string& key,
             syncHostState();
             return;
         }
+        // Handle CHASSIS_INFO|chassis 1 changes (pmon -> system SerialNumber)
+        else if (key == switch_host::KEY_CHASSIS_INFO)
+        {
+            syncSwitchHostSerial();
+            return;
+        }
         // Handle RACK_MANAGER_COMMAND|<id> changes (bmcctld command results)
         else if (key.starts_with(std::string(host_state::TABLE_RACK_MANAGER_COMMAND) + "|"))
         {
@@ -317,6 +324,36 @@ void UpdateEngine::syncHostState()
              hostState->devicePowerState.c_str(),
              hostState->deviceStatus.c_str());
     stateManager_->onHostStateChanged(*hostState);
+}
+
+void UpdateEngine::syncSwitchHostSerial()
+{
+    // A row without a usable serial (not written yet, or "N/A" on a device
+    // that is not a BMC) leaves the value chosen at startup in place.
+    auto serial = redisAdapter_->getSwitchHostSerial();
+    if (!serial)
+    {
+        LOG_DEBUG("[UpdateEngine] No Switch-Host serial in %s",
+                  switch_host::KEY_CHASSIS_INFO.data());
+        return;
+    }
+
+    // The subscriber fans out one callback per hash field: forward once.
+    if (lastSwitchHostSerial_ == serial)
+    {
+        return;
+    }
+    lastSwitchHostSerial_ = serial;
+
+    // D-Bus objects are owned by the io_context thread; this runs on the
+    // subscriber thread.
+    boost::asio::post(io_, [this, value = *serial]() {
+        if (dbusExporter_->setSystemSerialNumber(value))
+        {
+            LOG_INFO("[UpdateEngine] System SerialNumber: \"%s\" (Switch-Host "
+                     "serial from STATE_DB)", value.c_str());
+        }
+    });
 }
 
 void UpdateEngine::syncLeakSensors()
