@@ -1,0 +1,63 @@
+"""Top-level Bazel targets for sonic-redfish (sonic-dbus-bridge + patched bmcweb)."""
+
+package(default_visibility = ["//visibility:public"])
+
+alias(
+    name = "sonic-dbus-bridge",
+    actual = "//sonic-dbus-bridge:sonic-dbus-bridge",
+)
+
+alias(
+    name = "bmcweb-activate",
+    actual = "//sonic-dbus-bridge:bmcweb-activate",
+)
+
+alias(
+    name = "sonic_dbus_bridge_runtime",
+    actual = "//sonic-dbus-bridge:sonic_dbus_bridge_runtime",
+)
+
+alias(
+    name = "sonic_dbus_bridge_debug_symbols",
+    actual = "//sonic-dbus-bridge:sonic_dbus_bridge_runtime.debug_symbols",
+)
+
+alias(
+    name = "sonic_dbus_bridge_runtime_packages",
+    actual = "//sonic-dbus-bridge:runtime_packages.json",
+)
+
+alias(
+    name = "bmcweb",
+    actual = "@bmcweb_src//:bmcweb",
+)
+
+alias(
+    name = "bmcweb_bin_runtime",
+    actual = "@bmcweb_src//:bmcweb_bin_runtime",
+)
+
+alias(
+    name = "bmcweb_www_payload",
+    actual = "@bmcweb_src//:www_payload_tar",
+)
+
+alias(
+    name = "bmcweb_debug_symbols",
+    actual = "@bmcweb_src//:bmcweb_bin_runtime.debug_symbols",
+)
+
+alias(
+    name = "bmcweb_runtime_packages",
+    actual = "@bmcweb_src//:runtime_packages.json",
+)
+
+alias(
+    name = "inotifywait_runtime",
+    actual = "@inotify_tools//:inotifywait_runtime",
+)
+
+alias(
+    name = "inotifywait_debug_symbols",
+    actual = "@inotify_tools//:inotifywait_runtime.debug_symbols",
+)

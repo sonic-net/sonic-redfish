@@ -1,0 +1,24 @@
+--- a/include/boost_formatters.hpp
++++ b/include/boost_formatters.hpp
+@@ -52,7 +52,21 @@
+     }
+ };
+ 
++template <>
++struct std::formatter<boost::core::string_view>
++{
++    constexpr auto parse(std::format_parse_context& ctx)
++    {
++        return ctx.begin();
++    }
++    auto format(const boost::core::string_view& msg, auto& ctx) const
++    {
++        return std::format_to(ctx.out(), "{}", std::string_view(msg));
++    }
++};
++
+ template <std::derived_from<boost::core::string_view> StringView>
++requires (!std::same_as<StringView, boost::core::string_view>)
+ struct std::formatter<StringView>
+ {
+     constexpr auto parse(std::format_parse_context& ctx)

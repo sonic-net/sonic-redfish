@@ -1,0 +1,85 @@
+name: Bazel Redfish source build and unit tests
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  redfish_amd64_trixie:
+    name: Redfish source build and unit tests (AMD64 Trixie)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: debian:trixie-20260918@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare the Trixie execution environment
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git patch tar unzip xz-utils zstd
+          . /etc/os-release
+          test "$ID" = debian
+          test "$VERSION_CODENAME" = trixie
+          test "$(uname -m)" = x86_64
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86 # 0.19.0
+        with:
+          bazelisk-version: 1.29.0
+      - name: Build bridge, patched bmcweb, runtime/debug TARs, metadata, and run unit tests
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          bazel_args=(
+            --lockfile_mode=update
+            --platforms=@sonic_build_infra//platforms:x86_64_trixie
+            --host_platform=@sonic_build_infra//platforms:x86_64_trixie
+          )
+          targets=(
+            //:sonic-dbus-bridge
+            //:bmcweb-activate
+            //:sonic_dbus_bridge_runtime
+            //:sonic_dbus_bridge_debug_symbols
+            //:sonic_dbus_bridge_runtime_packages
+            //:bmcweb
+            //:bmcweb_bin_runtime
+            //:bmcweb_www_payload
+            //:bmcweb_debug_symbols
+            //:bmcweb_runtime_packages
+            //:inotifywait_runtime
+            //:inotifywait_debug_symbols
+          )
+          bazel build "${bazel_args[@]}" "${targets[@]}"
+          bazel test "${bazel_args[@]}" --nocache_test_results //tests/unit-tests:all
+          test -f MODULE.bazel.lock
+          cp MODULE.bazel.lock artifacts/
+          # Negative CLI argument checks on bmcweb-activate (exit 2 before socket/bind/exec)
+          set +e
+          bazel-bin/sonic-dbus-bridge/bmcweb-activate > artifacts/missing-arguments.log 2>&1
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+          case_id=0
+          for port in "" 0 65536 invalid 1x -1; do
+            case_id=$((case_id + 1))
+            set +e
+            bazel-bin/sonic-dbus-bridge/bmcweb-activate "$port" /nonexistent > "artifacts/invalid-port-${case_id}.log" 2>&1
+            rc=$?
+            set -e
+            test "$rc" -eq 2
+          done
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: redfish-bazel-amd64-trixie
+          path: artifacts/
+          if-no-files-found: error

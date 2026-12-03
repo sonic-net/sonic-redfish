@@ -1,0 +1,44 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+cc_library(
+    name = "sdbusplus",
+    srcs = [
+        "src/async/barrier.cpp",
+        "src/async/context.cpp",
+        "src/async/fdio.cpp",
+        "src/async/match.cpp",
+        "src/async/mutex.cpp",
+        "src/bus.cpp",
+        "src/bus/match.cpp",
+        "src/event.cpp",
+        "src/exception.cpp",
+        "src/message/native_types.cpp",
+        "src/sdbus.cpp",
+        "src/server/interface.cpp",
+        "src/server/transaction.cpp",
+    ],
+    hdrs = glob([
+        "include/sdbusplus/**/*.hpp",
+        "include/sdbusplus/**/*.h",
+    ], allow_empty = True),
+    includes = ["include"],
+    copts = [
+        "-std=c++23",
+        "-Wall",
+        "-Wextra",
+    ],
+    defines = [
+        "BOOST_ASIO_DISABLE_THREADS",
+        "BOOST_ALL_NO_LIB",
+        "BOOST_SYSTEM_NO_DEPRECATED",
+        "BOOST_ERROR_CODE_HEADER_ONLY",
+        "BOOST_COROUTINES_NO_DEPRECATION_WARNING",
+    ],
+    deps = [
+        "@stdexec//:stdexec",
+        "@trixie//libboost1.83-dev:libboost1.83_headers",
+        "@trixie//libsystemd-dev:libsystemd_cc",
+        "@trixie//nlohmann-json3-dev:nlohmann-json3_headers",
+    ],
+    visibility = ["//visibility:public"],
+)
