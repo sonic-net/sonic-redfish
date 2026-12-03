@@ -12,7 +12,7 @@
 """Inject a leak-sensor state change into STATE_DB (db 6).
 
 Usage:
-    trigger_leak.py <sensor_name> <state>      # state: OK | Warning | Critical | Unavailable | FaultNotLeaking
+    trigger_leak.py <sensor_name> <state>      # state: OK | Warning | Critical | Unavailable | FaultNotLeaking | FaultLeaking
 
 Writes the LIQUID_COOLING_INFO|<name> fields the way thermalctld does.
 The sonic-dbus-bridge derives the D-Bus DetectorState from
@@ -36,6 +36,10 @@ STATE_TO_FIELDS = {
     # Not written by thermalctld (a fault comes with leaking N/A); the bridge
     # must still not report such a sensor as healthy.
     "FaultNotLeaking": {"leaking": "No", "leak_severity": "None", "leak_sensor_status": "Fault"},
+    # Likewise not written by thermalctld: a critical leak on a sensor that
+    # is also reported faulted. The detector state stays Critical, so only
+    # Functional tells the fault.
+    "FaultLeaking": {"leaking": "Yes", "leak_severity": "CRITICAL", "leak_sensor_status": "Fault"},
 }
 
 

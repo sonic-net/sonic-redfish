@@ -646,5 +646,60 @@
       "description": "Leave leak_sensor_1 at OK.",
       "run": "tests/redfish-api/framework/trigger_leak.py leak_sensor_1 OK"
     }
+  },
+  {
+    "name": "leak_sensor_fault_while_leaking_status",
+    "description": "A sensor reported Fault while it reports a critical leak keeps DetectorState Critical, so its Status depends on the hardware health alone: the LeakDetector GET must report UnavailableOffline/Critical at both URIs, so Functional must reach the response and not only DetectorState.",
+    "type": "event_flow",
+    "subscribe": {
+      "description": "RMC registers an unfiltered push (webhook) subscription and matches the specific event by MessageId/Severity below.",
+      "endpoint": "/redfish/v1/EventService/Subscriptions",
+      "method": "POST",
+      "expected_status": 201,
+      "body": {
+        "Destination": "{{RMC.LISTENER_URL}}",
+        "Protocol": "Redfish",
+        "Context": "RMC-LeakTest"
+      }
+    },
+    "trigger": [
+      {
+        "description": "leak_sensor_1 reports a critical leak and is reported faulted at the same time (leak_sensor_status Fault).",
+        "run": "tests/redfish-api/framework/trigger_leak.py leak_sensor_1 FaultLeaking"
+      },
+      {
+        "description": "The deprecated LeakDetector URI reports Critical / UnavailableOffline / Critical.",
+        "run": "tests/redfish-api/framework/assert_get.py /redfish/v1/Chassis/chassis/ThermalSubsystem/LeakDetection/LeakDetectors/leak_sensor_1 '[{\"type\":\"equals\",\"path\":\"DetectorState\",\"value\":\"Critical\"},{\"type\":\"equals\",\"path\":\"Status.State\",\"value\":\"UnavailableOffline\"},{\"type\":\"equals\",\"path\":\"Status.Health\",\"value\":\"Critical\"}]'"
+      },
+      {
+        "description": "The canonical LeakDetector URI reports the same.",
+        "run": "tests/redfish-api/framework/assert_get.py /redfish/v1/Chassis/chassis/LeakDetectors/leak_sensor_1 '[{\"type\":\"equals\",\"path\":\"DetectorState\",\"value\":\"Critical\"},{\"type\":\"equals\",\"path\":\"Status.State\",\"value\":\"UnavailableOffline\"},{\"type\":\"equals\",\"path\":\"Status.Health\",\"value\":\"Critical\"}]'"
+      }
+    ],
+    "expect_event": {
+      "description": "Within 15s a LeakDetectedCritical event (severity Critical) must arrive for leak_sensor_1.",
+      "timeout_seconds": 15,
+      "validators": [
+        {
+          "type": "equals",
+          "path": "Events[0].MessageId",
+          "value": "Environmental.1.1.LeakDetectedCritical"
+        },
+        {
+          "type": "equals",
+          "path": "Events[0].Severity",
+          "value": "Critical"
+        },
+        {
+          "type": "equals",
+          "path": "Events[0].OriginOfCondition.@odata.id",
+          "value": "/redfish/v1/Chassis/chassis/ThermalSubsystem/LeakDetection/LeakDetectors/leak_sensor_1"
+        }
+      ]
+    },
+    "teardown": {
+      "description": "Leave leak_sensor_1 at OK.",
+      "run": "tests/redfish-api/framework/trigger_leak.py leak_sensor_1 OK"
+    }
   }
 ]
