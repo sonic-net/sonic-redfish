@@ -141,11 +141,9 @@ ChassisInfo InventoryModelBuilder::buildChassisInfo(
         chassis.hardwareVersion = *platformDesc->chassisHardwareVersion;
     }
 
-    // Chassis Type: Redis > default
-    if (deviceMetadata && deviceMetadata->type)
-    {
-        chassis.chassisType = *deviceMetadata->type;
-    }
+    // Chassis Type: always the default (RackMount). DEVICE_METADATA.type is
+    // the SONiC device role (NetworkBmc, LeafRouter, ...), not a Redfish
+    // ChassisType, so it must not be exported as one.
 
     // Base MAC address: sourced from CONFIG_DB (DEVICE_METADATA.mac), stored
     // lower-cased. If CONFIG_DB does not provide it, log an error and continue
