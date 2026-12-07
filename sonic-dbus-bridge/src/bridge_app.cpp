@@ -346,8 +346,16 @@ InventoryModel BridgeApp::buildInitialModel()
         chassisState = redisAdapter_->getChassisState();
     }
 
+    // On a BMC the system is the Switch-Host, whose serial pmon publishes in
+    // STATE_DB. Read independently of CONFIG_DB.
+    std::optional<std::string> switchHostSerial;
+    if (redisAdapter_->isStateDbConnected())
+    {
+        switchHostSerial = redisAdapter_->getSwitchHostSerial();
+    }
+
     auto model = InventoryModelBuilder::build(
-        fruInfo, deviceMetadata, platformDesc, chassisState);
+        fruInfo, deviceMetadata, platformDesc, chassisState, switchHostSerial);
 
     // Read firmware versions for FirmwareInventory
     model.firmwareVersions = redisAdapter_->getFirmwareVersions();
@@ -481,6 +489,9 @@ void BridgeApp::startUpdateEngine()
         "DEVICE_METADATA",        // Serial number, platform, hostname
         "CHASSIS_STATE",          // Power state
         "HOST_STATE|switch-host", // Host power state (bmcctld)
+        // Written once by pmon's chassis_db_init, possibly after the bridge
+        // has built its model.
+        "CHASSIS_INFO|chassis 1", // Switch-Host serial (pmon)
         "RACK_MANAGER_COMMAND|*", // Command results (bmcctld DONE/FAILED)
         // Pattern rather than the sensors found at startup: thermalctld can
         // publish these rows after the bridge has read STATE_DB.
@@ -500,6 +511,7 @@ void BridgeApp::startUpdateEngine()
     // once, so a write lost here would leave the state unknown.
     redisSubscriber_->setSubscribedCallback([this]() {
         updateEngine_->syncHostState();
+        updateEngine_->syncSwitchHostSerial();
         updateEngine_->syncLeakSensors();
     });
 
