@@ -15,6 +15,7 @@ Populates CONFIG_DB (db 4) and STATE_DB (db 6) with known values so that
 tests can assert against predictable Redfish responses.
 """
 
+import os
 import redis
 import sys
 
@@ -46,6 +47,12 @@ FIRMWARE = {
     "SONIC_OS": {"version": "20240101.100"},
     "BIOS": {"version": "1.0.0-test"},
 }
+
+# The BMC's own version does not come from Redis: sonic-dbus-bridge reads
+# build_version from the BMC's sonic_version.yml. It differs from
+# FIRMWARE.SONIC_OS so a switch/bmc mix-up cannot pass.
+SONIC_VERSION_FILE = "/etc/sonic/sonic_version.yml"
+BMC_VERSION = {"build_version": "20240202.200"}
 
 CHASSIS_STATE = {"power_state": "on"}
 
@@ -96,7 +103,18 @@ def seed(host: str = "localhost", port: int = 6379) -> None:
     print("redis: test data seeded (CONFIG_DB=4, STATE_DB=6)")
 
 
+def seed_sonic_version(path: str = SONIC_VERSION_FILE) -> None:
+    """Write the BMC's sonic_version.yml with the quoting SONiC images use."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write("---\n")
+        for key, value in BMC_VERSION.items():
+            f.write(f"{key}: '{value}'\n")
+    print(f"sonic_version: {path} written")
+
+
 if __name__ == "__main__":
     host = sys.argv[1] if len(sys.argv) > 1 else "localhost"
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 6379
     seed(host, port)
+    seed_sonic_version()
