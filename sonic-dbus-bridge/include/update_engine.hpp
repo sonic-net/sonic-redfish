@@ -102,6 +102,15 @@ class UpdateEngine
     void syncLeakSensors();
 
     /**
+     * @brief Re-read the firmware versions and apply the changed ones
+     *
+     * Run on the subscriber thread, at subscription time and on every
+     * BMC_FW_INVENTORY|* change. The D-Bus update is posted to the
+     * io_context thread.
+     */
+    void syncFirmwareVersions();
+
+    /**
      * @brief Re-read HOST_STATE|switch-host and apply it
      *
      * Run on the subscriber thread once the subscriptions are active, so a
