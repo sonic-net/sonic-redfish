@@ -11,7 +11,7 @@
 
 sonic-dbus-bridge reads the switch version from STATE_DB
 BMC_FW_INVENTORY|SONIC_OS and the BMC version from
-/etc/sonic/sonic_version.yml, once, when it starts. When a source is missing
+/etc/sonic/sonic_version.yml when it starts. When a source is missing
 the member must stay in the collection and report the placeholder "N/A"; it
 must not show a stale or invented version.
 

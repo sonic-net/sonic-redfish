@@ -214,6 +214,7 @@ Python next to the runner:
 |-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
 | [framework/test_mtls_sessions.py](redfish-api/framework/test_mtls_sessions.py)    | An mTLS session is listed while its connection is open and leaves the session collection when it closes: client close, server close and HTTP/2   |
 | [framework/test_firmware_inventory_unavailable.py](redfish-api/framework/test_firmware_inventory_unavailable.py) | With both version sources removed and the bridge restarted, `switch` and `bmc` stay in the collection and report `Version` `"N/A"` |
+| [framework/test_firmware_inventory_follows_updates.py](redfish-api/framework/test_firmware_inventory_follows_updates.py) | `switch` and `bios` report a `BMC_FW_INVENTORY` row that is written or changed after the bridge started, with no further restart |
 
 > **Note:** Skipped modules use `"skip": true` or similar logic in the
 > framework if needed.
