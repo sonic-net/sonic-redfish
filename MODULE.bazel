@@ -91,6 +91,7 @@ bmcweb_prepared(
         "//patches:0008-Switch-Host-power-events-and-supported-ResetTypes.patch",
         "//patches:0009-Report-unknown-Switch-Host-power-state-until-bmcctld-publishes.patch",
         "//patches:0010-Remove-mTLS-session-when-its-connection-is-destroyed.patch",
+        "//patches:0011-Report-SerialConsole-only-for-console-services-found.patch",
         "//bmcweb_bazel:boost190-formatter.patch",
         "//bmcweb_bazel:boost190-http2-settings.patch",
         "//bmcweb_bazel:boost190-content-transfer-encoding-1.patch",
