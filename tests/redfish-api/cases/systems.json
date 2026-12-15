@@ -50,6 +50,19 @@
     ]
   },
   {
+    "name": "test_system_has_no_serial_console",
+    "description": "SONiC has no SSH or IPMI serial console service, so the ComputerSystem does not report SerialConsole (stock bmcweb answers with SSH on port 2200 and IPMI enabled)",
+    "method": "GET",
+    "endpoint": "/redfish/v1/Systems/system",
+    "expected_status": 200,
+    "validators": [
+      {
+        "type": "not_exists",
+        "path": "SerialConsole"
+      }
+    ]
+  },
+  {
     "name": "test_system_reports_power_state",
     "description": "PowerState is present so a rack manager can read the host state after a ResourcePoweredOn/Off event",
     "method": "GET",
