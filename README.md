@@ -228,6 +228,10 @@ Current patches:
    MutualTLS session together with its connection, closes idle HTTP/1
    keep-alive and HTTP/2 connections, and enables TCP keepalive on event
    streams
+11. `0011-Report-SerialConsole-only-for-console-services-found.patch` - Reports
+   `SerialConsole` on the ComputerSystem only for the console services found
+   on the system; SONiC has none, so the property is left out instead of
+   pointing at an SSH console on port 2200 and an IPMI service
 
 To add a new patch:
 1. Make changes in bmcweb source directory.
