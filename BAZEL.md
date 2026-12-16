@@ -2,7 +2,7 @@
 
 `sonic-redfish` provides native Bazel 8.5.1 targets for both `sonic-dbus-bridge`
 (including `bmcweb-activate`) and patched `bmcweb` (upstream `6926d430` plus all
-10 SONiC patches, `oem-extension/`, `rmc-events/`, and DMTF/OEM JSON schemas):
+11 SONiC patches, `oem-extension/`, `rmc-events/`, and DMTF/OEM JSON schemas):
 
 - `//:sonic-dbus-bridge` and `//:bmcweb-activate`: native C++23 PIE executables.
 - `//:sonic_dbus_bridge_runtime` / `//:sonic_dbus_bridge_debug_symbols` /
