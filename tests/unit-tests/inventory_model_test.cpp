@@ -62,6 +62,26 @@ TEST(InventoryModelBuilder, FruUsedWhenRedisFieldsMissing)
     EXPECT_EQ(model.chassis.manufacturerSource, FieldSource::FruEeprom);
 }
 
+// DEVICE_METADATA.type is the SONiC device role, not a Redfish ChassisType.
+// It must never replace the default chassis type.
+TEST(InventoryModelBuilder, ChassisTypeIgnoresDeviceRole)
+{
+    auto defaults = InventoryModelBuilder::build(
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt);
+    EXPECT_EQ(defaults.chassis.chassisType, "RackMount");
+
+    for (const char* role : {"NetworkBmc", "LeafRouter", "StandAlone"})
+    {
+        DeviceMetadata dm;
+        dm.type = role;
+
+        auto model = InventoryModelBuilder::build(
+            std::nullopt, dm, std::nullopt, std::nullopt);
+
+        EXPECT_EQ(model.chassis.chassisType, "RackMount") << "role: " << role;
+    }
+}
+
 TEST(InventoryModelBuilder, PartNumberFallsBackToHwsku)
 {
     DeviceMetadata dm;
