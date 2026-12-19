@@ -16,6 +16,8 @@
 
 #include <boost/asio/post.hpp>
 
+#include <utility>
+
 namespace sonic::dbus_bridge
 {
 
@@ -245,6 +247,12 @@ void UpdateEngine::onRedisFieldChange(const std::string& key,
             postLeakSensor(*sensor);
             return;
         }
+        // Handle BMC_FW_INVENTORY|<component> changes (Switch-Host versions)
+        else if (key.starts_with("BMC_FW_INVENTORY|"))
+        {
+            syncFirmwareVersions();
+            return;
+        }
         else
         {
             LOG_WARNING("[UpdateEngine] Unknown Redis key: %s", key.c_str());
@@ -325,6 +333,16 @@ void UpdateEngine::syncLeakSensors()
     {
         postLeakSensor(sensor);
     }
+}
+
+void UpdateEngine::syncFirmwareVersions()
+{
+    auto versions = redisAdapter_->getFirmwareVersions();
+
+    // D-Bus objects are owned by the io_context thread.
+    boost::asio::post(io_, [this, versions = std::move(versions)]() {
+        dbusExporter_->updateFirmwareVersions(versions);
+    });
 }
 
 void UpdateEngine::postLeakSensor(const LeakSensorInfo& sensor)
