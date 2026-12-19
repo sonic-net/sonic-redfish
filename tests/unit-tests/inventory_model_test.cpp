@@ -181,8 +181,54 @@ TEST(InventoryModelBuilder, BaseMacEmptyWhenConfigDbValueEmpty)
 }
 
 // ---------------------------------------------------------------------------
-// SystemInfo precedence differs from ChassisInfo: FRU > CONFIG_DB (not Redis)
+// SystemInfo precedence differs from ChassisInfo: the serial number is
+// Switch-Host serial (STATE_DB) > FRU > CONFIG_DB, the rest FRU > CONFIG_DB
 // ---------------------------------------------------------------------------
+
+TEST(InventoryModelBuilder, SystemSerialPrefersSwitchHostSerial)
+{
+    FruInfo fru;
+    fru.serialNumber = "FRU-SN";
+    DeviceMetadata dm;
+    dm.serialNumber = "REDIS-SN";
+
+    auto model = InventoryModelBuilder::build(
+        fru, dm, std::nullopt, std::nullopt, std::string("SWITCH-HOST-SN"));
+
+    EXPECT_EQ(model.system.serialNumber, "SWITCH-HOST-SN");
+    // The chassis is the BMC's own enclosure and keeps its own sources
+    EXPECT_EQ(model.chassis.serialNumber, "REDIS-SN");
+}
+
+TEST(InventoryModelBuilder, SystemSerialFromSwitchHostSerialAlone)
+{
+    auto model = InventoryModelBuilder::build(
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+        std::string("SWITCH-HOST-SN"));
+
+    EXPECT_EQ(model.system.serialNumber, "SWITCH-HOST-SN");
+    EXPECT_EQ(model.chassis.serialNumber, "Unknown");
+}
+
+TEST(InventoryModelBuilder, SystemSerialFallsBackWithoutSwitchHostSerial)
+{
+    FruInfo fru;
+    fru.serialNumber = "FRU-SN";
+    DeviceMetadata dm;
+    dm.serialNumber = "REDIS-SN";
+
+    auto absent = InventoryModelBuilder::build(
+        fru, dm, std::nullopt, std::nullopt, std::nullopt);
+    EXPECT_EQ(absent.system.serialNumber, "FRU-SN");
+
+    auto empty = InventoryModelBuilder::build(
+        std::nullopt, dm, std::nullopt, std::nullopt, std::string());
+    EXPECT_EQ(empty.system.serialNumber, "REDIS-SN");
+
+    auto nothing = InventoryModelBuilder::build(
+        std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt);
+    EXPECT_EQ(nothing.system.serialNumber, "Unknown");
+}
 
 TEST(InventoryModelBuilder, SystemSerialPrefersFruOverRedis)
 {

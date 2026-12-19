@@ -110,6 +110,16 @@ class UpdateEngine
      */
     void syncHostState();
 
+    /**
+     * @brief Re-read the Switch-Host serial and apply it to the system object
+     *
+     * pmon's chassis_db_init writes CHASSIS_INFO|chassis 1 once, and nothing
+     * orders it before the bridge. Run on the subscriber thread once the
+     * subscriptions are active and on every later notification for the row,
+     * so a serial published after the startup read is still reported.
+     */
+    void syncSwitchHostSerial();
+
   private:
     boost::asio::io_context& io_;
     std::shared_ptr<RedisAdapter> redisAdapter_;
@@ -126,6 +136,8 @@ class UpdateEngine
     std::map<std::string, std::string> cachedLeakStates_;
     // Last HOST_STATE|switch-host row forwarded. Subscriber thread only.
     std::optional<HostStateInfo> lastHostState_;
+    // Last Switch-Host serial forwarded. Subscriber thread only.
+    std::optional<std::string> lastSwitchHostSerial_;
 
     /**
      * @brief Poll timer handler
