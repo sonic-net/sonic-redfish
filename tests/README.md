@@ -190,7 +190,7 @@ bridge drains the write asynchronously.
 | [cases/chassis.json](redfish-api/cases/chassis.json)            | inventory fields surfaced from CONFIG_DB `DEVICE_METADATA`                                                                                                     |
 | [cases/oem_manager.json](redfish-api/cases/oem_manager.json)    | OEM RackManager: action discovery, `SubmitAlert` / `SubmitTelemetry` end-to-end into STATE_DB, negative paths (400/401/405) with Redfish error-body assertions |
 | [cases/host_state_event_flow.json](redfish-api/cases/host_state_event_flow.json) | Switch-Host power events driven through `HOST_STATE\|switch-host`, and the unknown state (no `PowerState`, `UnavailableOffline`) before bmcctld publishes it |
-| [cases/leak_event_flow.json](redfish-api/cases/leak_event_flow.json) | Leak events driven through `LIQUID_COOLING_INFO`, a faulted sensor (`Unavailable`, `UnavailableOffline` / `Warning`, `ResourceStatusChanged*` events matching the health it recovers to), and a sensor published after the bridge started (first state announced once, nothing for an OK sensor) |
+| [cases/leak_event_flow.json](redfish-api/cases/leak_event_flow.json) | Leak events driven through `LIQUID_COOLING_INFO`, a faulted sensor (`Unavailable`, `UnavailableOffline` / `Warning`, `ResourceStatusChanged*` events matching the health it recovers to), a sensor faulted while it reports a critical leak (`Critical`, `UnavailableOffline` / `Critical`), and a sensor published after the bridge started (first state announced once, nothing for an OK sensor) |
 
 Event-flow cases drive state with the scripts under
 [redfish-api/framework/](redfish-api/framework/): `trigger_host_state.py`
