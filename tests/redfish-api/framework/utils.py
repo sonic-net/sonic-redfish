@@ -13,6 +13,8 @@ import json
 import os
 import re
 
+from data import redis_seed
+
 # bmcweb endpoint and the identity the tests authenticate as. Shared by the
 # pytest fixtures and the standalone event_flow step scripts.
 BMCWEB_BASE = "https://localhost:443"
@@ -103,7 +105,7 @@ def extract_path(data, path):
     return current
 
 def resolve_template(value, seed_data, state):
-    """Replace {{STATE.VAR}} or {{SEED.METADATA.key}} in string."""
+    """Replace {{STATE.VAR}} or {{SEED.<constant>.<key>...}} in string."""
     if not isinstance(value, str):
         return value
 
@@ -115,6 +117,14 @@ def resolve_template(value, seed_data, state):
         elif expr.startswith("SEED.DEVICE_METADATA."):
             key = expr.split(".", 2)[2]
             return str(seed_data.get(key, match.group(0)))
+        elif expr.startswith("SEED."):
+            # Any other redis_seed constant, e.g. SEED.FIRMWARE.SONIC_OS.version
+            current = vars(redis_seed)
+            for key in expr.split(".")[1:]:
+                if not isinstance(current, dict) or key not in current:
+                    return match.group(0)
+                current = current[key]
+            return str(current)
         return match.group(0)
 
     return re.sub(r"{{(.*?)}}", replacer, value)

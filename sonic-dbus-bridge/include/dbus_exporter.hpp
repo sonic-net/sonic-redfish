@@ -81,6 +81,16 @@ class DBusExporter
     bool updateLeakSensorState(const LeakSensorInfo& sensor);
 
     /**
+     * @brief Apply freshly read firmware versions to the existing objects
+     *
+     * Updates the Version of every exported entry whose version changed and
+     * emits PropertiesChanged for it. Must run on the io_context thread.
+     *
+     * @param versions Firmware entries just read from their sources
+     */
+    void updateFirmwareVersions(const std::vector<FirmwareVersionInfo>& versions);
+
+    /**
      * @brief Set the callback that registers runtime-created objects
      *
      * Objects created at startup are registered by BridgeApp. Objects

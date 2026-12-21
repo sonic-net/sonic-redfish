@@ -484,7 +484,10 @@ void BridgeApp::startUpdateEngine()
         "RACK_MANAGER_COMMAND|*", // Command results (bmcctld DONE/FAILED)
         // Pattern rather than the sensors found at startup: thermalctld can
         // publish these rows after the bridge has read STATE_DB.
-        "LIQUID_COOLING_INFO|*"   // Leak sensors (thermalctld)
+        "LIQUID_COOLING_INFO|*",  // Leak sensors (thermalctld)
+        // Pattern for the same reason: the Switch-Host versions are written
+        // whenever the Switch-Host comes up, usually after the bridge.
+        "BMC_FW_INVENTORY|*"      // Switch-Host NOS and BIOS versions
     };
 
     // Register callback to UpdateEngine
@@ -501,6 +504,7 @@ void BridgeApp::startUpdateEngine()
     redisSubscriber_->setSubscribedCallback([this]() {
         updateEngine_->syncHostState();
         updateEngine_->syncLeakSensors();
+        updateEngine_->syncFirmwareVersions();
     });
 
     // Start subscriber with multiple keys (use STATE_DB connection)

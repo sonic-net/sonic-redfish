@@ -1,0 +1,62 @@
+[
+  {
+    "name": "test_collection_lists_switch_and_bmc",
+    "description": "FirmwareInventory collection advertises the switch and bmc members",
+    "method": "GET",
+    "endpoint": "/redfish/v1/UpdateService/FirmwareInventory",
+    "expected_status": 200,
+    "expected_response": {
+      "@odata.type": "#SoftwareInventoryCollection.SoftwareInventoryCollection"
+    },
+    "validators": [
+      {
+        "type": "contains_member",
+        "path": "Members",
+        "value": "/redfish/v1/UpdateService/FirmwareInventory/switch"
+      },
+      {
+        "type": "contains_member",
+        "path": "Members",
+        "value": "/redfish/v1/UpdateService/FirmwareInventory/bmc"
+      }
+    ]
+  },
+  {
+    "name": "test_switch_version_from_state_db",
+    "description": "switch member reports the SONiC version the switch published in STATE_DB BMC_FW_INVENTORY|SONIC_OS",
+    "method": "GET",
+    "endpoint": "/redfish/v1/UpdateService/FirmwareInventory/switch",
+    "expected_status": 200,
+    "expected_response": {
+      "@odata.id": "/redfish/v1/UpdateService/FirmwareInventory/switch",
+      "Id": "switch",
+      "Version": "{{SEED.FIRMWARE.SONIC_OS.version}}"
+    },
+    "validators": [
+      {
+        "type": "contains",
+        "path": "@odata.type",
+        "value": "#SoftwareInventory."
+      }
+    ]
+  },
+  {
+    "name": "test_bmc_version_from_sonic_version_file",
+    "description": "bmc member reports build_version from the BMC's own /etc/sonic/sonic_version.yml, not the switch version",
+    "method": "GET",
+    "endpoint": "/redfish/v1/UpdateService/FirmwareInventory/bmc",
+    "expected_status": 200,
+    "expected_response": {
+      "@odata.id": "/redfish/v1/UpdateService/FirmwareInventory/bmc",
+      "Id": "bmc",
+      "Version": "{{SEED.BMC_VERSION.build_version}}"
+    },
+    "validators": [
+      {
+        "type": "contains",
+        "path": "@odata.type",
+        "value": "#SoftwareInventory."
+      }
+    ]
+  }
+]

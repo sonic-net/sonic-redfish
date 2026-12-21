@@ -197,6 +197,31 @@ bool DBusExporter::createChassisStateObject(const ChassisState& state)
     return true;
 }
 
+void DBusExporter::updateFirmwareVersions(
+    const std::vector<FirmwareVersionInfo>& versions)
+{
+    for (auto& fw : currentModel_.firmwareVersions)
+    {
+        for (const auto& fresh : versions)
+        {
+            if (fresh.id != fw.id || fresh.version == fw.version)
+            {
+                continue;
+            }
+            LOG_NOTICE("Firmware %s version changed: %s -> %s", fw.id.c_str(),
+                       fw.version.c_str(), fresh.version.c_str());
+            fw.version = fresh.version;
+
+            auto it = interfaces_.find("/xyz/openbmc_project/software/" + fw.id +
+                                       ":" + IFACE_SOFTWARE_VERSION);
+            if (it != interfaces_.end())
+            {
+                it->second->signal_property("Version");
+            }
+        }
+    }
+}
+
 bool DBusExporter::createFirmwareObjects(
     const std::vector<FirmwareVersionInfo>& versions)
 {
@@ -228,7 +253,9 @@ bool DBusExporter::createFirmwareObjects(
                                                                 IFACE_SOFTWARE_VERSION);
             versionIface->register_property_r<std::string>(
                 "Version", std::string(""),
-                sdbusplus::vtable::property_::const_,
+                // Not const: the Switch-Host versions can be published
+                // after the bridge has started.
+                sdbusplus::vtable::property_::emits_change,
                 [this, idx = i](const auto&) {
                     if (idx < currentModel_.firmwareVersions.size())
                     {
