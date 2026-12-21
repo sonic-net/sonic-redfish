@@ -61,12 +61,6 @@ constexpr std::array<std::string_view, 1> leakDetectorInterfaces = {
     "xyz.openbmc_project.Inventory.Item.LeakDetector"};
 constexpr const char* leakDetectorService =
     "xyz.openbmc_project.Inventory.Manager";
-constexpr const char* leakDetectorInterface =
-    "xyz.openbmc_project.Inventory.Item.LeakDetector";
-// Functional reflects the sensor hardware (thermalctld leak_sensor_status),
-// not the leak state.
-constexpr const char* leakDetectorOperationalStatusInterface =
-    "xyz.openbmc_project.State.Decorator.OperationalStatus";
 
 // Extract the trailing segment after the last '.' from a D-Bus enum string.
 // e.g. "xyz.openbmc_project.Inventory.Item.LeakDetector.DetectorState.Critical"
@@ -327,12 +321,58 @@ inline void handleLeakDetectorGet(
             std::string dbusPath =
                 std::string(leakSensorBasePath) + "/" + detectorId;
 
+            // One GetAll with an empty interface name returns the properties
+            // of every interface on the object in a single D-Bus round trip:
+            // DetectorState and Type (Inventory.Item.LeakDetector) and
+            // Functional (State.Decorator.OperationalStatus). Functional
+            // reflects the sensor hardware (thermalctld leak_sensor_status),
+            // not the leak state. The reply does not say which interface a
+            // property belongs to, so the interfaces on a leak sensor object
+            // must not share a property name.
             dbus::utility::getAllProperties(
-                leakDetectorService, dbusPath, leakDetectorInterface,
-                [asyncResp, chassisId, detectorId, form, dbusPath](
+                leakDetectorService, dbusPath, "",
+                [asyncResp, chassisId, detectorId, form](
                     const boost::system::error_code& ec,
                     const dbus::utility::DBusPropertiesMap& properties) {
                     if (ec)
+                    {
+                        messages::resourceNotFound(asyncResp->res,
+                                                   "LeakDetector",
+                                                   detectorId);
+                        return;
+                    }
+
+                    const std::string* detectorState = nullptr;
+                    const std::string* type = nullptr;
+                    bool isLeakDetector = false;
+                    // OperationalStatus not exported: nothing known against
+                    // the hardware, so judge by the detector state alone.
+                    bool functional = true;
+                    for (const auto& [key, val] : properties)
+                    {
+                        if (key == "DetectorState")
+                        {
+                            isLeakDetector = true;
+                            detectorState = std::get_if<std::string>(&val);
+                        }
+                        else if (key == "Type")
+                        {
+                            isLeakDetector = true;
+                            type = std::get_if<std::string>(&val);
+                        }
+                        else if (key == "Functional")
+                        {
+                            const bool* boolVal = std::get_if<bool>(&val);
+                            if (boolVal != nullptr)
+                            {
+                                functional = *boolVal;
+                            }
+                        }
+                    }
+
+                    // The object exists but has no LeakDetector interface:
+                    // asking for that interface by name would have failed.
+                    if (!isLeakDetector)
                     {
                         messages::resourceNotFound(asyncResp->res,
                                                    "LeakDetector",
@@ -349,47 +389,17 @@ inline void handleLeakDetectorGet(
                         "Leak Detector " + detectorId;
 
                     std::string state;
-                    for (const auto& [key, val] : properties)
+                    if (detectorState != nullptr)
                     {
-                        const std::string* strVal =
-                            std::get_if<std::string>(&val);
-                        if (strVal == nullptr)
-                        {
-                            continue;
-                        }
-                        if (key == "DetectorState")
-                        {
-                            state = getDbusEnumSuffix(*strVal);
-                            asyncResp->res.jsonValue["DetectorState"] =
-                                state;
-                        }
-                        else if (key == "Type")
-                        {
-                            asyncResp->res
-                                .jsonValue["LeakDetectorType"] = *strVal;
-                        }
+                        state = getDbusEnumSuffix(*detectorState);
+                        asyncResp->res.jsonValue["DetectorState"] = state;
                     }
-
-                    // Status needs the sensor hardware health as well.
-                    dbus::utility::getProperty<bool>(
-                        leakDetectorService, dbusPath,
-                        leakDetectorOperationalStatusInterface, "Functional",
-                        [asyncResp, detectorId,
-                         state](const boost::system::error_code& ec2,
-                                bool functional) {
-                            if (ec2)
-                            {
-                                // Interface not exported: nothing known
-                                // against the hardware, so judge by the
-                                // detector state alone.
-                                BMCWEB_LOG_DEBUG(
-                                    "No OperationalStatus for {}: {}",
-                                    detectorId, ec2.message());
-                                functional = true;
-                            }
-                            setLeakDetectorStatus(asyncResp->res.jsonValue,
-                                                  state, functional);
-                        });
+                    if (type != nullptr)
+                    {
+                        asyncResp->res.jsonValue["LeakDetectorType"] = *type;
+                    }
+                    setLeakDetectorStatus(asyncResp->res.jsonValue, state,
+                                          functional);
                 });
         });
 }
