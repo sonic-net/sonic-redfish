@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chinmoy Dey <chinmoy@nexthop.ai>
+Date: Tue, 15 Dec 2026 00:00:00 +0000
+Subject: [PATCH 11/11] Report SerialConsole only for console services found
+
+GET /redfish/v1/Systems/system always answered with a serial console:
+MaxConcurrentSessions 15, IPMI enabled, SSH enabled on port 2200 and a
+hot key hint. Stock bmcweb writes these values as constants first and
+then asks systemd for the obmc-console-ssh and phosphor-ipmi-net socket
+units to correct them. On SONiC neither unit exists and the lookup
+usually fails, so the constants stayed in the response and a client was
+pointed at an SSH console and an IPMI service that are not there.
+
+  - systems.hpp: processComputerSystemGet no longer writes SerialConsole
+    constants before the lookup
+  - systems.hpp: afterPortRequest fills SerialConsole only for the socket
+    units it finds: ServiceEnabled per protocol, and for SSH the hot key
+    hint and the port read from the unit. When the lookup fails or finds
+    no console unit, SerialConsole is left out of the response
+
+A platform that does run these units reports the same values as before,
+taken from the units.
+---
+ redfish-core/lib/systems.hpp | 16 ++++++++--------
+ 1 file changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/redfish-core/lib/systems.hpp b/redfish-core/lib/systems.hpp
+--- a/redfish-core/lib/systems.hpp
++++ b/redfish-core/lib/systems.hpp
+@@ -3011,17 +3011,23 @@ inline void afterPortRequest(
+                          ec);
+         return;
+     }
++    // Report only the console services that were found. With no unit on
++    // the bus there is no console to connect to, so SerialConsole stays
++    // out of the response.
+     for (const auto& data : socketData)
+     {
+         const std::string& socketPath = get<0>(data);
+         const std::string& protocolName = get<1>(data);
+         bool isProtocolEnabled = get<2>(data);
+         nlohmann::json& dataJson = asyncResp->res.jsonValue["SerialConsole"];
++        dataJson["MaxConcurrentSessions"] = 15;
+         dataJson[protocolName]["ServiceEnabled"] = isProtocolEnabled;
+         // need to retrieve port number for
+         // obmc-console-ssh service
+         if (protocolName == "SSH")
+         {
++            dataJson[protocolName]["HotKeySequenceDisplay"] =
++                "Press ~. to exit console";
+             getPortNumber(socketPath, [asyncResp, protocolName](
+                                           const boost::system::error_code& ec1,
+                                           int portNumber) {
+@@ -3107,14 +3113,8 @@ inline void processComputerSystemGet(
+     asyncResp->res.jsonValue["Status"]["Health"] = resource::Health::OK;
+     asyncResp->res.jsonValue["Status"]["State"] = resource::State::Enabled;
+ 
+-    // Fill in SerialConsole info
+-    asyncResp->res.jsonValue["SerialConsole"]["MaxConcurrentSessions"] = 15;
+-    asyncResp->res.jsonValue["SerialConsole"]["IPMI"]["ServiceEnabled"] = true;
+-
+-    asyncResp->res.jsonValue["SerialConsole"]["SSH"]["ServiceEnabled"] = true;
+-    asyncResp->res.jsonValue["SerialConsole"]["SSH"]["Port"] = 2200;
+-    asyncResp->res.jsonValue["SerialConsole"]["SSH"]["HotKeySequenceDisplay"] =
+-        "Press ~. to exit console";
++    // Fill in SerialConsole info. Nothing is assumed here: the values come
++    // from the console socket units, see afterPortRequest.
+     getPortStatusAndPath(std::span{protocolToDBusForSystems},
+                          std::bind_front(afterPortRequest, asyncResp));
+ 

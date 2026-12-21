@@ -23,7 +23,7 @@ def _bmcweb_prepared_impl(ctx):
             "redfish-core/schema/dmtf/json-schema-installed/" + schema,
         )
 
-    # Apply ordered SONiC patches (0001..0010)
+    # Apply ordered SONiC patches (0001..0011)
     for patch_label in ctx.attr.patches:
         ctx.patch(patch_label, strip = 1)
 
