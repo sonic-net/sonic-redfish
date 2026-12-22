@@ -11,6 +11,7 @@
 #include "redis_adapter.hpp"
 #include "host_state_mapping.hpp"
 #include "logger.hpp"
+#include "switch_host_serial.hpp"
 #include <cstring>
 #include <fstream>
 
@@ -222,6 +223,24 @@ std::optional<HostStateInfo> RedisAdapter::getHostState()
     info.deviceStatus = fields[std::string(host_state::FIELD_DEVICE_STATUS)];
     info.lastChangeTimestamp = fields["last_change_timestamp"];
     return info;
+}
+
+std::optional<std::string> RedisAdapter::getSwitchHostSerial()
+{
+    if (!stateDbContext_)
+    {
+        return std::nullopt;
+    }
+
+    auto raw = hget(stateDbContext_,
+                    std::string(switch_host::KEY_CHASSIS_INFO),
+                    std::string(switch_host::FIELD_SWITCH_HOST_SERIAL));
+    if (!raw)
+    {
+        return std::nullopt;
+    }
+
+    return switch_host::usableSerial(*raw);
 }
 
 std::optional<RackManagerCommandInfo> RedisAdapter::getRackManagerCommand(

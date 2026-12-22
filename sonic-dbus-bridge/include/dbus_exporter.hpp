@@ -68,6 +68,18 @@ class DBusExporter
     bool updateObjects(const InventoryModel& model);
 
     /**
+     * @brief Set the SerialNumber of the system object
+     *
+     * Used when the Switch-Host serial is published in STATE_DB after the
+     * objects were created. Emits PropertiesChanged when the value differs.
+     * Call on the io_context thread.
+     *
+     * @param serialNumber New serial number
+     * @return true if the value changed
+     */
+    bool setSystemSerialNumber(const std::string& serialNumber);
+
+    /**
      * @brief Update a leak sensor's DetectorState and Functional on D-Bus
      *
      * Derives DetectorState from the leaking/leak_severity fields and

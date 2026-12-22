@@ -31,13 +31,16 @@ class InventoryModelBuilder
      * @param deviceMetadata CONFIG_DB metadata (optional)
      * @param platformDesc platform.json description (optional)
      * @param chassisState STATE_DB chassis state (optional)
+     * @param switchHostSerial Switch-Host serial number a BMC finds in
+     *        STATE_DB CHASSIS_INFO|chassis 1 (optional)
      * @return Complete InventoryModel
      */
     static InventoryModel build(
         const std::optional<FruInfo>& fruInfo,
         const std::optional<DeviceMetadata>& deviceMetadata,
         const std::optional<PlatformDescription>& platformDesc,
-        const std::optional<ChassisState>& chassisState);
+        const std::optional<ChassisState>& chassisState,
+        const std::optional<std::string>& switchHostSerial = std::nullopt);
 
   private:
     /**
@@ -53,7 +56,8 @@ class InventoryModelBuilder
      */
     static SystemInfo buildSystemInfo(
         const std::optional<FruInfo>& fruInfo,
-        const std::optional<DeviceMetadata>& deviceMetadata);
+        const std::optional<DeviceMetadata>& deviceMetadata,
+        const std::optional<std::string>& switchHostSerial);
 
     /**
      * @brief Build PSU list from platform.json

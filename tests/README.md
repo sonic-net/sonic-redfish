@@ -212,6 +212,7 @@ Python next to the runner:
 | File                                                                              | Scope                                                                                                                                             |
 |-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
 | [framework/test_mtls_sessions.py](redfish-api/framework/test_mtls_sessions.py)    | An mTLS session is listed while its connection is open and leaves the session collection when it closes: client close, server close and HTTP/2   |
+| [framework/test_system_serial.py](redfish-api/framework/test_system_serial.py)    | `Systems/system` `SerialNumber` is the Switch-Host serial from STATE_DB `CHASSIS_INFO\|chassis 1`, ahead of `DEVICE_METADATA`; it follows a later write, ignores `N/A`, and is picked up when the row appears after the bridge started |
 
 > **Note:** Skipped modules use `"skip": true` or similar logic in the
 > framework if needed.
@@ -389,6 +390,7 @@ gdb /tmp/t
 | Test file                                                       | Target                                                       |
 |-----------------------------------------------------------------|--------------------------------------------------------------|
 | [inventory_model_test.cpp](unit-tests/inventory_model_test.cpp) | `InventoryModelBuilder::build` precedence + `hasChanged`     |
+| [switch_host_serial_test.cpp](unit-tests/switch_host_serial_test.cpp) | Where the Switch-Host serial is in STATE_DB, and which values are not serials (`N/A`, empty) |
 
 <sub>[^ Back to Table of Contents](#table-of-contents)</sub>
 

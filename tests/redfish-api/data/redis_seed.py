@@ -49,6 +49,17 @@ FIRMWARE = {
 
 CHASSIS_STATE = {"power_state": "on"}
 
+# CHASSIS_INFO|chassis 1 as pmon's chassis_db_init writes it on a BMC. `serial`
+# is the BMC's own chassis serial; `switch_host_serial` is what
+# Systems/system reports as SerialNumber, ahead of DEVICE_METADATA.
+CHASSIS_INFO_KEY = "CHASSIS_INFO|chassis 1"
+CHASSIS_INFO = {
+    "serial": "TST-BMC-SN-000001",
+    "model": "TestBmcModel-1000",
+    "revision": "A1",
+    "switch_host_serial": "TST-SWITCH-HOST-SN-000001",
+}
+
 # HOST_STATE|switch-host as bmcctld publishes it once it has read the
 # Switch-Host module, so the suite starts from a settled On. Cases that need
 # the window before bmcctld publishes delete the row and restart the bridge
@@ -88,6 +99,7 @@ def seed(host: str = "localhost", port: int = 6379) -> None:
     state_db.flushdb()
     state_db.hset("CHASSIS_STATE|chassis0", mapping=CHASSIS_STATE)
     state_db.hset("HOST_STATE|switch-host", mapping=HOST_STATE)
+    state_db.hset(CHASSIS_INFO_KEY, mapping=CHASSIS_INFO)
     for name, fields in FIRMWARE.items():
         state_db.hset(f"BMC_FW_INVENTORY|{name}", mapping=fields)
     for name, fields in LEAK_SENSORS.items():

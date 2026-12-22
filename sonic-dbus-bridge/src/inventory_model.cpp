@@ -45,12 +45,13 @@ InventoryModel InventoryModelBuilder::build(
     const std::optional<FruInfo>& fruInfo,
     const std::optional<DeviceMetadata>& deviceMetadata,
     const std::optional<PlatformDescription>& platformDesc,
-    const std::optional<ChassisState>& chassisState)
+    const std::optional<ChassisState>& chassisState,
+    const std::optional<std::string>& switchHostSerial)
 {
     InventoryModel model;
 
     model.chassis = buildChassisInfo(fruInfo, deviceMetadata, platformDesc);
-    model.system = buildSystemInfo(fruInfo, deviceMetadata);
+    model.system = buildSystemInfo(fruInfo, deviceMetadata, switchHostSerial);
     model.chassisState = chassisState.value_or(ChassisState{});
     model.psus = buildPsuList(platformDesc);
     model.fans = buildFanList(platformDesc);
@@ -191,12 +192,20 @@ ChassisInfo InventoryModelBuilder::buildChassisInfo(
 
 SystemInfo InventoryModelBuilder::buildSystemInfo(
     const std::optional<FruInfo>& fruInfo,
-    const std::optional<DeviceMetadata>& deviceMetadata)
+    const std::optional<DeviceMetadata>& deviceMetadata,
+    const std::optional<std::string>& switchHostSerial)
 {
     SystemInfo system;
-    
-    // Serial number: FRU > CONFIG_DB > default
-    if (fruInfo && fruInfo->serialNumber)
+
+    // Serial number: Switch-Host serial (STATE_DB) > FRU > CONFIG_DB > default.
+    // The system is the Switch-Host. On a BMC the FRU EEPROM and CONFIG_DB
+    // describe the BMC itself, so the serial pmon publishes for the
+    // Switch-Host comes first. Other devices do not publish one.
+    if (switchHostSerial && !switchHostSerial->empty())
+    {
+        system.serialNumber = *switchHostSerial;
+    }
+    else if (fruInfo && fruInfo->serialNumber)
     {
         system.serialNumber = *fruInfo->serialNumber;
     }

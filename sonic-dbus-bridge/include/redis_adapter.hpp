@@ -94,6 +94,17 @@ class RedisAdapter
     std::optional<HostStateInfo> getHostState();
 
     /**
+     * @brief Get the Switch-Host serial number from STATE_DB
+     *
+     * Reads switch_host_serial of CHASSIS_INFO|chassis 1, which pmon's
+     * chassis_db_init writes on a BMC.
+     *
+     * @return The serial, or nullopt when STATE_DB is not connected, the
+     *         field is missing or it holds a placeholder such as "N/A"
+     */
+    std::optional<std::string> getSwitchHostSerial();
+
+    /**
      * @brief Get a rack manager command record from STATE_DB
      *
      * Reads RACK_MANAGER_COMMAND|<commandId> hash.

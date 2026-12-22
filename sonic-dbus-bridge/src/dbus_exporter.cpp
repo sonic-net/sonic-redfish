@@ -93,6 +93,26 @@ bool DBusExporter::updateObjects(const InventoryModel& model)
     return true;
 }
 
+bool DBusExporter::setSystemSerialNumber(const std::string& serialNumber)
+{
+    if (currentModel_.system.serialNumber == serialNumber)
+    {
+        return false;
+    }
+
+    currentModel_.system.serialNumber = serialNumber;
+
+    // The getter reads currentModel_, so the next Get already returns the
+    // new value; the signal tells clients that cache it.
+    auto it = interfaces_.find(std::string(OBJ_PATH_SYSTEM) + ":" +
+                               IFACE_DECORATOR_ASSET);
+    if (it != interfaces_.end())
+    {
+        it->second->signal_property("SerialNumber");
+    }
+    return true;
+}
+
 bool DBusExporter::createChassisObject(const ChassisInfo& chassis)
 {
     // Store chassis data in currentModel_ for property getters
@@ -156,9 +176,11 @@ bool DBusExporter::createSystemObject(const SystemInfo& system)
 
     // Decorator.Asset interface
     auto assetIface = inventoryServer_.add_interface(OBJ_PATH_SYSTEM, IFACE_DECORATOR_ASSET);
+    // Not const: on a BMC the Switch-Host serial can be published in
+    // STATE_DB after this object is created (setSystemSerialNumber()).
     assetIface->register_property_r<std::string>(
         "SerialNumber", std::string(""),
-        sdbusplus::vtable::property_::const_,
+        sdbusplus::vtable::property_::emits_change,
         [this](const auto&) { return currentModel_.system.serialNumber; });
     assetIface->register_property_r<std::string>(
         "Manufacturer", std::string(""),
